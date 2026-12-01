@@ -15,7 +15,7 @@ const nav=document.getElementById('nav'),main=document.getElementById('main');
 
 const groups=[["4. Математика",MODULES.slice(0,9)],["5. Основы программирования",MODULES.slice(9,14)],["6. Анализ алгоритмов",MODULES.slice(14,16)],["7. Алгоритмы",MODULES.slice(16)]];
 groups.forEach((g,gi)=>{let d=document.createElement('details');d.open=true;let s=document.createElement('summary');s.textContent=g[0];d.append(s);let ul=document.createElement('ul');ul.className='nav';g[1].forEach(m=>{let li=document.createElement('li'),a=document.createElement('a');a.href='#'+m.id;a.textContent=m.id+' '+m.title;a.onclick=e=>{e.preventDefault();openModule(m)};li.append(a);ul.append(li)});d.append(ul);nav.append(d)});
-function openModule(m){document.querySelectorAll('.module').forEach(x=>x.classList.remove('active'));let id='mod-'+m.id;let s=document.getElementById(id);if(!s){s=document.createElement('section');s.className='module';s.id=id;s.innerHTML=render(m);main.append(s)}s.classList.add('active');window.scrollTo({top:0,behavior:'smooth'});restoreChecks(s)}
+function openModule(m){try{document.querySelectorAll('.module').forEach(x=>x.classList.remove('active'));const id='mod-'+m.id;let s=document.getElementById(id);if(!s){s=document.createElement('section');s.className='module';s.id=id;s.innerHTML=render(m);const mainEl=document.getElementById('main');if(!mainEl)throw new Error('Контейнер учебного материала не найден');mainEl.appendChild(s)}s.classList.add('active');window.scrollTo({top:0,behavior:'smooth'});restoreChecks(s)}catch(err){console.error('openModule error:',err);alert('Не удалось открыть тему. Попробуйте обновить страницу.')}}
 function render(m){return `<h2>${m.id} — ${m.title}</h2><p class="tag">${m.scope}</p><p><b>Официальный охват:</b> ${m.scope}</p><h3>Теория и концепции</h3><p>${m.intro}</p><h3>Практические ориентиры</h3><p>${m.methods}</p><div class="grid"><div class="box"><h3>Пример C++</h3><pre><code>${esc(m.cpp)}</code></pre></div><div class="box"><h3>Пример Python</h3><pre><code>${esc(m.py)}</code></pre></div></div><h3>Типичные ошибки и контроль</h3><ul><li>Перечитайте ограничения и сформулируйте инвариант или ключевое свойство.</li><li>Проверьте минимальные, максимальные, повторяющиеся и граничные значения.</li><li>Оцените время и память; учитывайте переполнение/точность.</li><li>Сравните решение с простым brute-force на малых данных, если это возможно.</li></ul><h3>Ресурсы для углубления</h3><ul class="links"><li><a href="https://cp-algorithms.com/" target="_blank">CP-Algorithms</a></li><li><a href="https://usaco.guide/" target="_blank">USACO Guide</a></li><li><a href="https://codeforces.com/problemset" target="_blank">Codeforces Problemset</a></li><li><a href="https://leetcode.com/problemset/" target="_blank">LeetCode Problemset</a></li><li><a href="https://acmp.ru/" target="_blank">ACMP</a></li><li><a href="https://www.youtube.com/results?search_query=competitive+programming+${encodeURIComponent(m.tag)}" target="_blank">YouTube: курсы и разборы по теме</a></li></ul><h3>Практика — 15 последовательных подборок</h3><p class="small">Это ссылки на тематический поиск/каталог платформ, а не утверждение о конкретном выбранном ID. Выбирайте задачи подходящего уровня, отмечайте подборку после прохождения и фиксируйте конкретные номера решённых задач в своём журнале.</p><div id="tasks-${m.id}">${m.tasks.map(t=>`<div class="task"><input type="checkbox" data-activity="${m.id}-task-${t.n}" onchange="completeActivity(this, 'task')"><label><b>${t.n}. ${t.name}</b> <span class="tag">${t.level}</span><div><a target="_blank" href="${t.links[0]}">LeetCode search</a> · <a target="_blank" href="${t.links[1]}">Codeforces tag/problemset</a> · <a target="_blank" href="${t.links[2]}">ACMP</a></div></label></div>`).join('')}</div><h3>Контроль освоения</h3><div class="checklist"><label><input type="checkbox" data-key="${m.id}-theory" onchange="saveMarks()"> Теорию изучил(а), конспект сделал(а)</label><label><input type="checkbox" data-key="${m.id}-code" onchange="saveMarks()"> Примеры самостоятельно реализованы на обоих языках</label><label><input type="checkbox" data-key="${m.id}-review" onchange="saveMarks()"> Выполнен анализ ошибок и дорешивание</label></div>`}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function saveMarks(){let old=getMarks(), visible=[...document.querySelectorAll('input[data-key]')], keys=new Set(visible.map(x=>x.dataset.key)), keep=old.filter(k=>!keys.has(k)), checked=visible.filter(x=>x.checked).map(x=>x.dataset.key);localStorage.setItem('beloi_marks',JSON.stringify([...new Set([...keep,...checked])]));update()}
@@ -92,8 +92,30 @@ async function loadMyScores(){if(!sb||!sbSession){setStatus('my-score','Войд
 async function loadLeaderboard(){if(!sb){setStatus('leaderboard','Подключите Supabase, чтобы рейтинг загружался.');return}const {data,error}=await sb.from('beloi_leaderboard').select('display_name,total_score,task_count,sunday_count').order('total_score',{ascending:false});if(error){setStatus('leaderboard','Ошибка рейтинга: '+error.message);return}const div=document.getElementById('leaderboard');if(!data||!data.length){div.innerHTML='<p>Пока нет участников.</p>';return}div.innerHTML='<table><thead><tr><th>Место</th><th>Участник</th><th>Задачи</th><th>Миниолимпиады</th><th>Баллы</th></tr></thead><tbody>'+data.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.display_name||'Участник')}</td><td>${r.task_count||0}</td><td>${r.sunday_count||0}</td><td>${r.total_score}</td></tr>`).join('')+'</tbody></table>'}
 async function completeActivity(el,type){if(!sb||!sbSession){el.checked=false;alert('Войдите в аккаунт, чтобы начислять баллы.');return}if(!el.checked)return;el.disabled=true;const key=el.dataset.activity;const {data,error}=await sb.rpc('complete_beloi_activity',{p_activity_key:key,p_activity_type:type});if(error){el.checked=false;el.disabled=false;alert('Не удалось сохранить: '+error.message);return}el.checked=true;el.disabled=true;el.title=data.awarded?'Начислено +10 баллов':'Эта активность уже засчитана';await loadMyScores();await loadLeaderboard();}
 async function loadActivityMarks(scope){if(!sb||!sbSession)return;const {data,error}=await sb.from('beloi_activity_completions').select('activity_key').eq('user_id',sbSession.user.id);if(error)return;const keys=new Set((data||[]).map(r=>r.activity_key));(scope||document).querySelectorAll('input[data-activity]').forEach(el=>{el.checked=keys.has(el.dataset.activity);el.disabled=el.checked;});}
-// Restore saved Supabase config for convenience (must still initialize client explicitly)
-const savedUrl=localStorage.getItem('beloi_sb_url'),savedKey=localStorage.getItem('beloi_sb_key');if(savedUrl)document.getElementById('sb-url').value=savedUrl;if(savedKey)document.getElementById('sb-key').value=savedKey;
-
-buildWeeks();update();if(sb&&sbSession){loadLeaderboard();loadMyScores();}
+// Restore and initialize Supabase automatically on every page load.
+// The URL and public publishable key are stored locally in this browser only.
+const savedUrl=localStorage.getItem('beloi_sb_url'),savedKey=localStorage.getItem('beloi_sb_key');
+if(savedUrl)document.getElementById('sb-url').value=savedUrl;
+if(savedKey)document.getElementById('sb-key').value=savedKey;
+function initSupabaseSavedConfig(){
+  if(!savedUrl||!savedKey||!window.supabase){
+    if(!window.supabase)setStatus('sb-status','SDK не загрузилась. Проверьте интернет.');
+    return;
+  }
+  try{
+    sb=window.supabase.createClient(savedUrl,savedKey);
+    setStatus('sb-status','Подключение восстановлено автоматически.');
+    sb.auth.onAuthStateChange((_event,session)=>{
+      sbSession=session;updateAuthStatus();
+      if(session){loadMyScores();loadLeaderboard();loadActivityMarks(document);}
+    });
+    sb.auth.getSession().then(({data,error})=>{
+      if(error){setStatus('sb-status','Ошибка восстановления сессии: '+error.message);return;}
+      sbSession=data.session;updateAuthStatus();
+      loadLeaderboard();
+      if(sbSession){loadMyScores();loadActivityMarks(document);}
+    });
+  }catch(e){setStatus('sb-status','Ошибка подключения: '+e.message);}
+}
+buildWeeks();update();initSupabaseSavedConfig();
 </script><div style="position:fixed;right:18px;bottom:18px;z-index:9999"><a href="#weekly" onclick="event.preventDefault();document.querySelector('a[href=\"#weekly\"]')?.click();" style="display:block;background:#59d6b1;color:#07111e;font-weight:700;padding:12px 16px;border-radius:12px;text-decoration:none;box-shadow:0 6px 25px #0006">🏆 Воскресные миниолимпиады</a></div></body></html>
